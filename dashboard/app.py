@@ -28,6 +28,41 @@ FIRST = int(df["year"].min())
 YEARS = sorted(df["year"].unique(), reverse=True)
 COUNTRIES = sorted(df["country"].unique())
 TOTAL_COUNTRIES = df["country"].nunique()
+CONTINENT_SHORTCUT_PREFIX = "__continent__:"
+COUNTRIES_BY_CONTINENT = {
+    c: sorted(df[df["continent"] == c]["country"].unique()) for c in CONTINENTS
+}
+
+
+def _country_options(locked_shortcut=None):
+    """Continent shortcuts at the top, followed by all 195 countries."""
+    shortcut_opts = [
+        {
+            "label": f"All in {c} ({len(COUNTRIES_BY_CONTINENT[c])} countries)",
+            "value": f"{CONTINENT_SHORTCUT_PREFIX}{c}",
+            "disabled": bool(
+                locked_shortcut
+                and locked_shortcut != f"{CONTINENT_SHORTCUT_PREFIX}{c}"
+            ),
+        }
+        for c in CONTINENTS
+    ]
+    country_opts = [
+        {"label": c, "value": c, "disabled": bool(locked_shortcut)}
+        for c in COUNTRIES
+    ]
+    return shortcut_opts + country_opts
+
+
+def _expand_country_selection(raw_countries):
+    """Expand a continent shortcut into its countries, or return selected countries."""
+    if not raw_countries:
+        return []
+    for item in raw_countries:
+        if isinstance(item, str) and item.startswith(CONTINENT_SHORTCUT_PREFIX):
+            continent = item[len(CONTINENT_SHORTCUT_PREFIX) :]
+            return list(COUNTRIES_BY_CONTINENT.get(continent, []))
+    return sorted(raw_countries)
 
 app = Dash(
     __name__,
@@ -73,12 +108,13 @@ def kpi(label_id, value_id, sub_id):
     )
 
 
-def section(title, description, children, desc_id=None):
+def section(title, description, children, desc_id=None, title_id=None):
+    title_el = html.H2(title, id=title_id) if title_id else html.H2(title)
     desc_el = html.P(description, id=desc_id) if desc_id else html.P(description)
     return html.Section(
         [
             html.Div(
-                [html.H2(title), desc_el],
+                [title_el, desc_el],
                 className="section-head",
             ),
             html.Div(children, className="chart-grid"),
@@ -181,14 +217,11 @@ app.layout = html.Div(
                                 ),
                                 dcc.Dropdown(
                                     id="country-dropdown",
-                                    options=[
-                                        {"label": c, "value": c}
-                                        for c in COUNTRIES
-                                    ],
+                                    options=_country_options(),
                                     value=[],
                                     multi=True,
                                     searchable=True,
-                                    placeholder="All countries. Select countries to compare (clears continents).",
+                                    placeholder="All countries. Select countries or a continent shortcut.",
                                 ),
                             ],
                             className="filter country-filter",
@@ -264,6 +297,7 @@ app.layout = html.Div(
                         html.Div(image("heatmap-img"), id="heatmap-card"),
                     ],
                     desc_id="dist-corr-desc",
+                    title_id="dist-corr-title",
                 ),
                 html.Footer(
                     "Source: UNDP Human Development Report. Some missing "
@@ -382,11 +416,12 @@ def _build_kpis(year, data, countries, continents):
 
 
 def _build_view_text(year, countries, continents, country_count):
-    """Return status pill text/class, filter note, and dynamic section captions."""
+    """Return status pill, filter note, and dynamic section headings/captions."""
     default_scatter = (
         "Each point is one country in the selected year. "
         "Hover over a point for exact values."
     )
+    default_dist_corr_title = "Distribution and correlation"
     default_dist_corr = (
         "How HDI is spread across countries, and how closely the "
         "indicators move together."
@@ -412,6 +447,7 @@ def _build_view_text(year, countries, continents, country_count):
             note,
             "Each point is one continent's combined average in the selected year. "
             "Hover over a point for exact values.",
+            default_dist_corr_title,
             "How HDI is spread across countries within the selected continents, "
             "and how closely the indicators move together.",
         )
@@ -428,7 +464,14 @@ def _build_view_text(year, countries, continents, country_count):
             f"countries are selected. The correlation heatmap still uses all "
             f"{TOTAL_COUNTRIES} countries. Press Reset to bring everything back."
         )
-        return pill, "pill comparing", note, default_scatter, default_dist_corr
+        return (
+            pill,
+            "pill comparing",
+            note,
+            default_scatter,
+            "Correlation",
+            f"How closely the HDI indicators move together across all {TOTAL_COUNTRIES} countries.",
+        )
 
     return (
         f"Global view: all {TOTAL_COUNTRIES} countries, {year}",
@@ -436,6 +479,7 @@ def _build_view_text(year, countries, continents, country_count):
         f"Showing all countries for {year}. The trend line always covers "
         f"{FIRST}–{LATEST}. Select either continents or countries to compare HDI trends.",
         default_scatter,
+        default_dist_corr_title,
         default_dist_corr,
     )
 
@@ -447,18 +491,40 @@ def _build_view_text(year, countries, continents, country_count):
 @app.callback(
     Output("continent-dropdown", "value", allow_duplicate=True),
     Output("country-dropdown", "value", allow_duplicate=True),
+    Output("country-dropdown", "options", allow_duplicate=True),
     Input("continent-dropdown", "value"),
     Input("country-dropdown", "value"),
     prevent_initial_call=True,
 )
 def sync_exclusive_filters(continents, countries):
-    if not continents or not countries:
-        return no_update, no_update
+    countries = countries or []
+    continents = continents or []
+
     if ctx.triggered_id == "continent-dropdown":
-        return no_update, []
+        if continents and countries:
+            return no_update, [], _country_options(None)
+        return no_update, no_update, no_update
+
     if ctx.triggered_id == "country-dropdown":
-        return [], no_update
-    return no_update, no_update
+        # If Dash "Select All" was clicked, select all 195 countries without shortcuts.
+        if len(countries) == len(CONTINENTS) + len(COUNTRIES):
+            return ([] if continents else no_update), COUNTRIES, _country_options(None)
+
+        shortcuts = [
+            v
+            for v in countries
+            if isinstance(v, str) and v.startswith(CONTINENT_SHORTCUT_PREFIX)
+        ]
+        if shortcuts:
+            chosen = shortcuts[-1]
+            new_val = [chosen] if countries != [chosen] else no_update
+            new_cont = [] if continents else no_update
+            return new_cont, new_val, _country_options(locked_shortcut=chosen)
+
+        new_cont = [] if (continents and countries) else no_update
+        return new_cont, no_update, _country_options(None)
+
+    return no_update, no_update, no_update
 
 
 # =========================================================
@@ -469,6 +535,7 @@ def sync_exclusive_filters(continents, countries):
     Output("year-dropdown", "value"),
     Output("continent-dropdown", "value"),
     Output("country-dropdown", "value"),
+    Output("country-dropdown", "options"),
     Output("applied-filters", "data"),
     Output("view-pill", "children"),
     Output("view-pill", "className"),
@@ -492,6 +559,7 @@ def sync_exclusive_filters(continents, countries):
     Output("gni-chart", "figure"),
     Output("mean-school-chart", "figure"),
     Output("exp-school-chart", "figure"),
+    Output("dist-corr-title", "children"),
     Output("dist-corr-desc", "children"),
     Output("distribution-card", "className"),
     Output("distribution-img", "src"),
@@ -506,16 +574,22 @@ def sync_exclusive_filters(continents, countries):
     State("country-dropdown", "value"),
 )
 def update_dashboard(apply_clicks, reset_clicks, year, continents, countries):
-    if ctx.triggered_id == "reset-btn" or year is None:
-        year, continents, countries = LATEST, [], []
-    continents = sorted(continents or [])
-    countries = sorted(countries or [])
+    is_reset = ctx.triggered_id == "reset-btn" or year is None
+    if is_reset:
+        year, continents, raw_countries = LATEST, [], []
+        country_opts = _country_options(None)
+    else:
+        continents = sorted(continents or [])
+        raw_countries = sorted(countries or [])
+        country_opts = no_update
 
     # Never combine continents and countries in a single view.
-    if continents and countries:
+    if continents and raw_countries:
         continents = []
 
-    data = scoped(year, countries, continents)
+    expanded_countries = _expand_country_selection(raw_countries)
+
+    data = scoped(year, expanded_countries, continents)
     (
         labels,
         avg_val,
@@ -526,16 +600,23 @@ def update_dashboard(apply_clicks, reset_clicks, year, continents, countries):
         low_sub,
         count_val,
         count_sub,
-    ) = _build_kpis(year, data, countries, continents)
-    pill, pill_class, note, scatter_desc, dist_corr_desc = _build_view_text(
-        year, countries, continents, data["country"].nunique()
+    ) = _build_kpis(year, data, expanded_countries, continents)
+    (
+        pill,
+        pill_class,
+        note,
+        scatter_desc,
+        dist_corr_title,
+        dist_corr_desc,
+    ) = _build_view_text(
+        year, expanded_countries, continents, data["country"].nunique()
     )
 
-    trend = create_hdi_trend(df, countries, year, continents)
-    life = create_life_expectancy_scatter(df, year, countries, continents)
-    gni = create_gni_scatter(df, year, countries, continents)
-    mean_school = create_mean_schooling_scatter(df, year, countries, continents)
-    exp_school = create_expected_schooling_scatter(df, year, countries, continents)
+    trend = create_hdi_trend(df, expanded_countries, year, continents)
+    life = create_life_expectancy_scatter(df, year, expanded_countries, continents)
+    gni = create_gni_scatter(df, year, expanded_countries, continents)
+    mean_school = create_mean_schooling_scatter(df, year, expanded_countries, continents)
+    exp_school = create_expected_schooling_scatter(df, year, expanded_countries, continents)
 
     if continents:
         rankings = continental_section(
@@ -554,7 +635,7 @@ def update_dashboard(apply_clicks, reset_clicks, year, continents, countries):
         heatmap_alt = (
             f"Correlation heatmap of HDI indicators for selected continents in {year}"
         )
-    elif countries:
+    elif expanded_countries:
         rankings = None
         dist_class = "hidden"
         dist_src = dist_alt = no_update
@@ -575,8 +656,9 @@ def update_dashboard(apply_clicks, reset_clicks, year, continents, countries):
     return (
         year,
         continents,
-        countries,
-        {"year": year, "continents": continents, "countries": countries},
+        raw_countries,
+        country_opts,
+        {"year": year, "continents": continents, "countries": raw_countries},
         pill,
         pill_class,
         note,
@@ -591,6 +673,7 @@ def update_dashboard(apply_clicks, reset_clicks, year, continents, countries):
         gni,
         mean_school,
         exp_school,
+        dist_corr_title,
         dist_corr_desc,
         dist_class,
         dist_src,
