@@ -29,9 +29,12 @@
 ---
 
 ## 3. Chart & Visual Encoding Decisions
-- **Hide Top 10, Bottom 10, and Global Histogram in Country Comparison mode:**
-  - *Decision:* Only show subset-appropriate charts (trend, 4 indicator scatters, and global correlation heatmap) when comparing countries.
-  - *Reason:* Showing all-195-country rankings or distributions beside a 2–3 country selection is misleading.
+- **Continent shortcuts inside `Countries to compare` (`__continent__:<name>`):**
+  - *Decision:* Place six `All in <Continent>` shortcuts at the top of `country-dropdown`. Selecting one locks (`disabled: True`) all other options until unchecked or reset, and expands to that continent's countries on Apply using the normal Country comparison charts (while `Select All` strips the shortcuts and selects the 195 countries).
+  - *Reason:* Lets users compare every country inside a continent in one click without mixing continental-average mode and country mode.
+- **Hide Distribution & fall back to global Correlation only when `< 3` countries are selected:**
+  - *Decision:* When `1–2` countries are selected, hide the HDI Distribution, update the section heading to `"Correlation"`, and fall back to the 195-country correlation for `year`. When `3+` countries are selected, show both `create_hdi_distribution` and `create_correlation_heatmap` scoped to the selected countries.
+  - *Reason:* A histogram or correlation matrix on 1–2 rows is statistically uninformative, whereas `3+` countries (such as `Bangladesh, India, Pakistan` or `All in Asia`) supports meaningful scoped distribution and correlation charts.
 - **Use Okabe-Ito palette with fixed `CONTINENT_COLOURS`:**
   - *Decision:* Assign one distinct color-blind-safe hue per continent across Plotly and Seaborn (`showfliers=False` on `sns.boxplot` so `sns.stripplot` dots aren't duplicated).
   - *Reason:* Ensures visual continuity across trend, bar, box, scatter, and distribution charts.

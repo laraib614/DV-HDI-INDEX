@@ -144,4 +144,9 @@ Tick each item after checking it on your own machine and save the evidence in `e
 | Functional testing evidence | `evidence/testing/` |
 | Chart test script | `tests/test_charts.py` |
 
-*Rename the screenshot files in your evidence folders and list the file names here once they are saved.*
+---
+
+## 10. Subsequent updates (post-critique enhancements)
+
+- **Mutually exclusive Continental Comparison (`src/continents.py`, `dashboard/app.py`, `src/visualization.py`):** Added UNSD M49 mapping for all 195 countries and a **Continents to compare** filter (mutually exclusive with **Countries to compare**), rendering Continental HDI Trend, Average HDI by Continent, HDI Spread box plot, continental indicator scatters, and Seaborn continental distribution/correlation charts.
+- **Continent shortcuts & 3+ country distribution/correlation rule:** Added `All in <Continent>` shortcuts at the top of **Countries to compare** (locking other options while active). Refined `IA-9` so **1–2 selected countries** hide the HDI Distribution, rename the section to **Correlation**, and use the 195-country correlation for the selected year, while **3+ selected countries** render both the HDI Distribution and Correlation Heatmap scoped to the selected countries.

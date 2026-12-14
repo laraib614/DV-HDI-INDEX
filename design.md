@@ -21,7 +21,8 @@ The dashboard operates in strictly one mode at a time (`sync_exclusive_filters` 
 | Mode | Active Filter | KPI Strip | Trend Chart | Rankings / Comparison Section | Indicator Scatters | Distribution & Heatmap |
 |---|---|---|---|---|---|---|
 | **Global View** | `Year` only | All 195 countries | Single global mean line (`1990–2023`) + year marker | Top 10 & Bottom 10 countries | All 195 countries | Histogram + Correlation heatmap (all 195) |
-| **Country Comparison** | `Year` + `Countries` | Selected countries | 1 line per country + dashed global average | Hidden (`None`) so global rankings don't mislead | Selected countries (labelled if `<= 12`) | Histogram hidden; Heatmap centered wide |
+| **Country Comparison (`< 3` countries)** | `Year` + `1–2 Countries` | Selected countries | 1 line per country + dashed global average | Hidden (`None`) | Selected countries (labelled) | Histogram hidden; title `"Correlation"`; Heatmap centered (all 195) |
+| **Country Comparison (`3+` countries / continent shortcut)** | `Year` + `3+ Countries` (or `All in <Continent>`) | Selected countries | 1 line per country + dashed global average | Hidden (`None`) | Selected countries (labelled if `<= 12`) | Histogram + Correlation heatmap scoped to selected countries |
 | **Continental Comparison** | `Year` + `Continents` | Selected continents (or highest/lowest country if 1 continent) | 1 line per continent + dashed global average | `Average HDI by Continent` bar + `HDI Spread` box plot | Combined continental averages (labelled) | Seaborn Box+Strip (or Histogram for 1 continent) + scoped Heatmap |
 
 ---

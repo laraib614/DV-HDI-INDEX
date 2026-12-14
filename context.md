@@ -19,7 +19,7 @@ The United Nations Development Programme (UNDP) publishes Human Development Inde
 
 The objective of this project is to clean and structure the UNDP dataset into an interactive Python + Dash web dashboard (`http://127.0.0.1:8050`) that enables users to:
 1. Explore global HDI rankings and long-term trends (`1990–2023`) across **195** countries.
-2. Compare individual countries' HDI trajectories and indicator profiles against the all-country average.
+2. Compare individual countries' HDI trajectories, indicator profiles, and (for 3+ countries) scoped distributions/correlations against the all-country average, including one-click continent shortcuts (`All in <Continent>`) inside the country filter.
 3. Compare six UNSD M49 continents (`Africa`, `Asia`, `Europe`, `North America`, `Oceania`, `South America`) by aggregating country-level data into continental averages and spreads.
 4. Examine relationships between HDI and its four core indicators: `Life_Expectancy`, `Mean_Years_Schooling`, `Expected_Years_Schooling`, and `GNI_Per_Capita`.
 

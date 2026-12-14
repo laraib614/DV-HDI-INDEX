@@ -21,8 +21,8 @@ By transforming a complex dataset into clear, accessible visuals, the project ma
 - **Global, Country, or Continental views:** Start in the global overview across all 195 countries, drill down to compare individual countries, or compare up to six continents (`Africa`, `Asia`, `Europe`, `North America`, `Oceania`, `South America`). Country and continental comparisons are mutually exclusive (selecting one clears the other) so every chart stays clear and comparable.
 - **Year filter:** Choose any year from 1990 to 2023. It updates the summary figures, rankings/continental comparisons, scatter plots, distribution, and correlation heatmap.
 - **Continents to compare:** Select one, several, or all six continents (`Select All`). All 195 `countryIsoCode` values are mapped via UNSD M49 conventions (`src/continents.py`) and combined per year into continental averages. The dashboard plots continental trend lines (1990–2023), a Continental Average HDI bar chart, a country-level HDI spread box plot, continental averages on the four indicator scatter plots, and Seaborn continental distribution and correlation charts.
-- **Country comparison:** Search and select any number of countries. The trend chart shows one line per selected country against the dashed all-country average, and the scatter plots show the selected countries with their names labelled (when 12 or fewer are selected).
-- **Context-aware view:** While only countries are selected, the Top 10, Bottom 10, and global HDI Distribution charts are hidden, because they rank or describe all 195 countries and would be misleading for a subset. When continents are selected, the rankings section switches to the Continental Comparison charts. Press **Reset** to restore the global view.
+- **Country comparison:** Search and select any number of countries, or pick one of the six continent shortcuts at the top of **Countries to compare** (e.g. `All in Asia (49 countries)`) to select every country in that continent in one click (selecting a shortcut locks other options until unchecked or reset). The trend chart shows one line per selected country against the dashed all-country average, and the scatter plots show the selected countries with their names labelled (when 12 or fewer are selected).
+- **Context-aware view:** When **1 or 2 countries** are selected, Top/Bottom 10 rankings and the HDI Distribution are hidden, the section heading updates to **Correlation**, and the Correlation Heatmap falls back to all 195 countries for the selected year. When **3 or more countries** are selected, both the **HDI Distribution** and **Correlation Heatmap** update to use only the selected countries. When **Continents to compare** is used, the rankings section switches to the Continental Comparison charts. Press **Reset** to restore the global view.
 - **Summary figures:** Average, highest, and lowest HDI (or highest/lowest continent when comparing 2+ continents), plus country/continent counts and change since 1990.
 - **Clear filter feedback:** Apply and Reset buttons, a status pill showing the current view, a contextual explanation note, and an amber hint when filters have been changed but not yet applied.
 - **Accessible design:** Colour-blind-safe Okabe-Ito palette (`CONTINENT_COLOURS` / `PALETTE`), plain white chart areas, direct data labels, visible keyboard focus, alt text on Seaborn images, and a responsive layout.
@@ -54,8 +54,8 @@ By transforming a complex dataset into clear, accessible visuals, the project ma
 | 5 | GNI Per Capita vs HDI | Scatter | Plotly | Year, continents, countries |
 | 6 | Mean Years of Schooling vs HDI | Scatter | Plotly | Year, continents, countries |
 | 7 | Expected Years of Schooling vs HDI | Scatter | Plotly | Year, continents, countries |
-| 8 | HDI Distribution *(Global or by Continent)* | Histogram / Box + Strip | Seaborn + Matplotlib | Year, continents |
-| 9 | Correlation Heatmap | Heatmap | Seaborn + Matplotlib | Year, continents |
+| 8 | HDI Distribution *(Global, 3+ Countries, or by Continent)* | Histogram / Box + Strip | Seaborn + Matplotlib | Year, continents, countries (`3+`) |
+| 9 | Correlation Heatmap | Heatmap | Seaborn + Matplotlib | Year, continents, countries (`3+`) |
 | 10 | Average HDI by Continent *(Continental view)* | Horizontal bar | Plotly | Year, continents |
 | 11 | HDI Spread Across Countries by Continent *(Continental view)* | Box plot + country points | Plotly | Year, continents |
 
@@ -182,7 +182,7 @@ This opens charts 1–7 in your browser and saves the two Seaborn charts to `out
 
 1. Choose a **Year** and press **Apply** to update the rankings, scatter plots, distribution, heatmap, and summary figures.
 2. Open **Continents to compare**, select one or more continents (or click **Select All** for all six), and press **Apply** to view combined continental trends, Continental Average HDI bars, country-level box spreads, continental indicator scatter plots, and continental distribution/correlation charts. (Selecting continents clears any country selection.)
-3. Open **Countries to compare**, type to search, and add one or more countries. Press **Apply** to see their HDI trends against the all-country average. (Selecting countries clears any continent selection.)
+3. Open **Countries to compare**, type to search and add individual countries, or pick a single continent shortcut (such as `All in Asia`) from the top of the list to compare all countries inside it. Press **Apply** to view their country-level charts. (Selecting countries clears any continent selection.)
 4. Hover over any point or bar for exact values. Use the chart toolbar to zoom, pan, or download a chart.
 5. Press **Reset** to return to the latest year (`2023`) in the global view.
 
