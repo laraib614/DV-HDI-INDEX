@@ -98,7 +98,30 @@ assert figure_to_base64(cont_dist_single).startswith("data:image/png;base64,")
 cont_hm = create_correlation_heatmap(df, year, continents=sample_continents)
 assert isinstance(cont_hm, MplFigure)
 assert figure_to_base64(cont_hm).startswith("data:image/png;base64,")
-print("OK Continental charts (Plotly + Seaborn)")
+
+# Country-filtered correlation heatmap & distribution:
+# < 3 countries falls back to all-country correlation; 3+ countries scopes both.
+from src.visualization import get_correlation_matrix
+
+assert get_correlation_matrix(df, year, countries=["India"]).equals(
+    get_correlation_matrix(df, year)
+)
+one_country_hm = create_correlation_heatmap(df, year, countries=["India"])
+assert isinstance(one_country_hm, MplFigure)
+assert figure_to_base64(one_country_hm).startswith("data:image/png;base64,")
+
+three_country_hm = create_correlation_heatmap(
+    df, year, countries=["Bangladesh", "India", "Pakistan"]
+)
+assert isinstance(three_country_hm, MplFigure)
+assert figure_to_base64(three_country_hm).startswith("data:image/png;base64,")
+
+three_country_dist = create_hdi_distribution(
+    df, year, countries=["Bangladesh", "India", "Pakistan"]
+)
+assert isinstance(three_country_dist, MplFigure)
+assert figure_to_base64(three_country_dist).startswith("data:image/png;base64,")
+print("OK Continental & Country-scoped correlation/distribution charts (Plotly + Seaborn)")
 
 # Data check
 row = df.loc[df["Life_Expectancy"].idxmin(), ["country", "year", "Life_Expectancy"]]

@@ -579,8 +579,16 @@ def create_expected_schooling_scatter(df, year, countries=None, continents=None)
 # 6. CHART 8 - HDI DISTRIBUTION (SEABORN + MATPLOTLIB)
 # =========================================================
 
-def create_hdi_distribution(df: pd.DataFrame, year: int) -> Figure:
+def create_hdi_distribution(df: pd.DataFrame, year: int, countries=None) -> Figure:
     data = _year_slice(df, year)
+    scope = ""
+    bins = 15
+    if countries:
+        chosen = data[data["country"].isin(countries)]
+        if len(chosen) >= 3:
+            data = chosen
+            bins = min(15, max(5, len(data)))
+            scope = f" — {len(data)} Countries"
 
     if data.empty:
         return _empty_matplotlib_figure(f"No data available for {year}")
@@ -588,9 +596,9 @@ def create_hdi_distribution(df: pd.DataFrame, year: int) -> Figure:
     fig = Figure(figsize=(10, 6))
     ax = fig.subplots()
 
-    sns.histplot(data["HDI"], bins=15, kde=True, color=PALETTE[0], ax=ax)
+    sns.histplot(data["HDI"], bins=bins, kde=True, color=PALETTE[0], ax=ax)
 
-    ax.set_title(f"HDI Distribution ({year})")
+    ax.set_title(f"HDI Distribution ({year}{scope})")
     ax.set_xlabel("Human Development Index")
     ax.set_ylabel("Number of Countries")
 
@@ -668,30 +676,54 @@ def create_continent_hdi_distribution(
 # 7. CHART 9 - CORRELATION HEATMAP (SEABORN + MATPLOTLIB)
 # =========================================================
 
-def get_correlation_matrix(
-    df: pd.DataFrame, year: int, continents=None
-) -> pd.DataFrame:
+def _correlation_slice(
+    df: pd.DataFrame, year: int, continents=None, countries=None
+):
+    """Return the DataFrame subset and title suffix for indicator correlation."""
     data = add_continent_column(_year_slice(df, year))
-    if continents:
-        data = data[data["continent"].isin(continents)]
-    return data[CORRELATION_COLUMNS].corr()
 
+    if countries:
+        chosen = data[data["country"].isin(countries)]
+        if len(chosen) >= 3:
+            names = sorted(chosen["country"].unique())
+            suffix = (
+                f"{year} — {', '.join(names)}"
+                if len(names) <= 3
+                else f"{year} — {len(names)} Countries"
+            )
+            return chosen, suffix
+        # Less than 3 countries: fall back to the default all-country correlation.
+        return data, str(year)
 
-def create_correlation_heatmap(
-    df: pd.DataFrame, year: int, continents=None
-) -> Figure:
-    data = add_continent_column(_year_slice(df, year))
-    scope_label = ""
     if continents:
         scoped_data = data[data["continent"].isin(continents)]
         if len(scoped_data) >= 3:
-            data = scoped_data
             if len(continents) < len(CONTINENTS):
                 scope_label = (
                     f" — {', '.join(continents)}"
                     if len(continents) <= 2
                     else f" — {len(continents)} Continents"
                 )
+            else:
+                scope_label = ""
+            return scoped_data, f"{year}{scope_label}"
+
+    return data, str(year)
+
+
+def get_correlation_matrix(
+    df: pd.DataFrame, year: int, continents=None, countries=None
+) -> pd.DataFrame:
+    data, _ = _correlation_slice(df, year, continents=continents, countries=countries)
+    return data[CORRELATION_COLUMNS].corr()
+
+
+def create_correlation_heatmap(
+    df: pd.DataFrame, year: int, continents=None, countries=None
+) -> Figure:
+    data, title_scope = _correlation_slice(
+        df, year, continents=continents, countries=countries
+    )
 
     if len(data) < 3:
         return _empty_matplotlib_figure(
@@ -712,7 +744,7 @@ def create_correlation_heatmap(
         ax=ax,
     )
 
-    ax.set_title(f"Correlation Between HDI Indicators ({year}{scope_label})")
+    ax.set_title(f"Correlation Between HDI Indicators ({title_scope})")
 
     fig.tight_layout()
     return fig

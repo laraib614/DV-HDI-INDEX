@@ -457,12 +457,29 @@ def _build_view_text(year, countries, continents, country_count):
             f"Comparing {len(countries)} "
             f"{'country' if len(countries) == 1 else 'countries'}"
         )
+        if len(countries) >= 3:
+            note = (
+                f"Showing the trend, indicator plots, HDI distribution, and "
+                f"correlation for the {len(countries)} selected countries in "
+                f"{year}. Global Top/Bottom 10 rankings are hidden while "
+                f"countries are selected. Press Reset to bring everything back."
+            )
+            return (
+                pill,
+                "pill comparing",
+                note,
+                default_scatter,
+                default_dist_corr_title,
+                f"How HDI is spread across the {len(countries)} selected "
+                f"countries, and how closely the indicators move together.",
+            )
         note = (
             f"Showing the trend and the four indicator plots for the "
-            f"selected countries. Rankings and the HDI distribution compare "
-            f"all {TOTAL_COUNTRIES} countries, so they are hidden while "
-            f"countries are selected. The correlation heatmap still uses all "
-            f"{TOTAL_COUNTRIES} countries. Press Reset to bring everything back."
+            f"selected {'country' if len(countries) == 1 else 'countries'}. "
+            f"Rankings and the HDI distribution are hidden when fewer than 3 "
+            f"countries are selected. The correlation heatmap uses all "
+            f"{TOTAL_COUNTRIES} countries in {year}. Press Reset to bring "
+            f"everything back."
         )
         return (
             pill,
@@ -637,11 +654,29 @@ def update_dashboard(apply_clicks, reset_clicks, year, continents, countries):
         )
     elif expanded_countries:
         rankings = None
-        dist_class = "hidden"
-        dist_src = dist_alt = no_update
-        heatmap_class = "chart-card wide centered"
-        heatmap_src = figure_to_base64(create_correlation_heatmap(df, year))
-        heatmap_alt = f"Correlation heatmap of HDI indicators in {year}"
+        if len(expanded_countries) >= 3:
+            dist_class = "chart-card"
+            dist_src = figure_to_base64(
+                create_hdi_distribution(df, year, countries=expanded_countries)
+            )
+            dist_alt = (
+                f"Histogram of HDI values across {len(expanded_countries)} "
+                f"selected countries in {year}"
+            )
+            heatmap_class = "chart-card"
+            heatmap_src = figure_to_base64(
+                create_correlation_heatmap(df, year, countries=expanded_countries)
+            )
+            heatmap_alt = (
+                f"Correlation heatmap of HDI indicators for {len(expanded_countries)} "
+                f"selected countries in {year}"
+            )
+        else:
+            dist_class = "hidden"
+            dist_src = dist_alt = no_update
+            heatmap_class = "chart-card wide centered"
+            heatmap_src = figure_to_base64(create_correlation_heatmap(df, year))
+            heatmap_alt = f"Correlation heatmap of HDI indicators in {year}"
     else:
         rankings = rankings_section(
             create_top10_chart(df, year), create_bottom10_chart(df, year)
