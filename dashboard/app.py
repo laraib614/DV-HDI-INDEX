@@ -1,4 +1,5 @@
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -18,16 +19,14 @@ from src.visualization import (
     create_correlation_heatmap,
 )
 
-# =========================================================
-# DATA
-# =========================================================
-
+# Data & precomputed lookups
 df = load_data()
+DF_BY_YEAR = {int(y): grp for y, grp in df.groupby("year")}
 LATEST = get_latest_year(df)
 FIRST = int(df["year"].min())
-YEARS = sorted(df["year"].unique(), reverse=True)
+YEARS = sorted(DF_BY_YEAR.keys(), reverse=True)
 COUNTRIES = sorted(df["country"].unique())
-TOTAL_COUNTRIES = df["country"].nunique()
+TOTAL_COUNTRIES = len(COUNTRIES)
 CONTINENT_SHORTCUT_PREFIX = "__continent__:"
 COUNTRIES_BY_CONTINENT = {
     c: sorted(df[df["continent"] == c]["country"].unique()) for c in CONTINENTS
@@ -54,6 +53,9 @@ def _country_options(locked_shortcut=None):
     return shortcut_opts + country_opts
 
 
+ALL_COUNTRY_OPTIONS = _country_options(None)
+
+
 def _expand_country_selection(raw_countries):
     """Expand a continent shortcut into its countries, or return selected countries."""
     if not raw_countries:
@@ -74,9 +76,7 @@ GRAPH_CONFIG = {"displaylogo": False, "responsive": True}
 LOADING_COLOUR = "#0077c8"
 
 
-# =========================================================
-# LAYOUT HELPERS
-# =========================================================
+# Layout helpers
 
 def graph(graph_id, figure=None):
     # Start from an empty figure so the chart has a valid layout before the
@@ -164,7 +164,6 @@ app.layout = html.Div(
                             ),
                         ]
                     ),
-                    # html.Span("DV Lab project", className="project-tag"),
                 ],
                 className="header-inner",
             ),
@@ -217,7 +216,7 @@ app.layout = html.Div(
                                 ),
                                 dcc.Dropdown(
                                     id="country-dropdown",
-                                    options=_country_options(),
+                                    options=ALL_COUNTRY_OPTIONS,
                                     value=[],
                                     multi=True,
                                     searchable=True,
@@ -314,16 +313,11 @@ app.layout = html.Div(
 )
 
 
-# =========================================================
-# CALLBACK HELPERS
-# =========================================================
-
-HIDDEN = "hidden"
-
+# Callback helpers
 
 def scoped(year, countries, continents=None):
     """Rows for the selected year, limited to chosen countries or continents."""
-    data = df[df["year"] == year]
+    data = DF_BY_YEAR.get(year, df[df["year"] == year])
     if countries:
         chosen = data[data["country"].isin(countries)]
         if not chosen.empty:
@@ -336,12 +330,38 @@ def scoped(year, countries, continents=None):
 
 
 def mean_hdi(year, countries, continents=None):
-    data = df[df["year"] == year]
+    data = DF_BY_YEAR.get(year, df[df["year"] == year])
     if countries:
         data = data[data["country"].isin(countries)]
     elif continents:
         data = data[data["continent"].isin(continents)]
     return data["HDI"].mean() if not data.empty else None
+
+
+@lru_cache(maxsize=64)
+def _cached_dist_png(year, continents_key, countries_key):
+    if continents_key:
+        return figure_to_base64(
+            create_continent_hdi_distribution(df, year, list(continents_key))
+        )
+    if countries_key:
+        return figure_to_base64(
+            create_hdi_distribution(df, year, countries=list(countries_key))
+        )
+    return figure_to_base64(create_hdi_distribution(df, year))
+
+
+@lru_cache(maxsize=64)
+def _cached_heatmap_png(year, continents_key, countries_key):
+    if continents_key:
+        return figure_to_base64(
+            create_correlation_heatmap(df, year, list(continents_key))
+        )
+    if countries_key:
+        return figure_to_base64(
+            create_correlation_heatmap(df, year, countries=list(countries_key))
+        )
+    return figure_to_base64(create_correlation_heatmap(df, year))
 
 
 def _build_kpis(year, data, countries, continents):
@@ -501,9 +521,7 @@ def _build_view_text(year, countries, continents, country_count):
     )
 
 
-# =========================================================
-# EXCLUSIVE FILTER SYNC: either continents OR countries
-# =========================================================
+# Exclusive filter sync: either continents OR countries
 
 @app.callback(
     Output("continent-dropdown", "value", allow_duplicate=True),
@@ -519,13 +537,12 @@ def sync_exclusive_filters(continents, countries):
 
     if ctx.triggered_id == "continent-dropdown":
         if continents and countries:
-            return no_update, [], _country_options(None)
+            return no_update, [], ALL_COUNTRY_OPTIONS
         return no_update, no_update, no_update
 
     if ctx.triggered_id == "country-dropdown":
-        # If Dash "Select All" was clicked, select all 195 countries without shortcuts.
         if len(countries) == len(CONTINENTS) + len(COUNTRIES):
-            return ([] if continents else no_update), COUNTRIES, _country_options(None)
+            return ([] if continents else no_update), COUNTRIES, ALL_COUNTRY_OPTIONS
 
         shortcuts = [
             v
@@ -539,14 +556,12 @@ def sync_exclusive_filters(continents, countries):
             return new_cont, new_val, _country_options(locked_shortcut=chosen)
 
         new_cont = [] if (continents and countries) else no_update
-        return new_cont, no_update, _country_options(None)
+        return new_cont, no_update, ALL_COUNTRY_OPTIONS
 
     return no_update, no_update, no_update
 
 
-# =========================================================
-# MAIN CALLBACK: Apply / Reset
-# =========================================================
+# Main callback: Apply / Reset
 
 @app.callback(
     Output("year-dropdown", "value"),
@@ -594,7 +609,7 @@ def update_dashboard(apply_clicks, reset_clicks, year, continents, countries):
     is_reset = ctx.triggered_id == "reset-btn" or year is None
     if is_reset:
         year, continents, raw_countries = LATEST, [], []
-        country_opts = _country_options(None)
+        country_opts = ALL_COUNTRY_OPTIONS
     else:
         continents = sorted(continents or [])
         raw_countries = sorted(countries or [])
@@ -636,37 +651,31 @@ def update_dashboard(apply_clicks, reset_clicks, year, continents, countries):
     exp_school = create_expected_schooling_scatter(df, year, expanded_countries, continents)
 
     if continents:
+        cont_key = tuple(continents)
         rankings = continental_section(
             create_continent_hdi_bar(df, year, continents),
             create_continent_hdi_spread(df, year, continents),
         )
         dist_class = "chart-card"
-        dist_src = figure_to_base64(
-            create_continent_hdi_distribution(df, year, continents)
-        )
+        dist_src = _cached_dist_png(year, cont_key, ())
         dist_alt = f"HDI distribution across selected continents in {year}"
         heatmap_class = "chart-card"
-        heatmap_src = figure_to_base64(
-            create_correlation_heatmap(df, year, continents)
-        )
+        heatmap_src = _cached_heatmap_png(year, cont_key, ())
         heatmap_alt = (
             f"Correlation heatmap of HDI indicators for selected continents in {year}"
         )
     elif expanded_countries:
         rankings = None
         if len(expanded_countries) >= 3:
+            ctry_key = tuple(expanded_countries)
             dist_class = "chart-card"
-            dist_src = figure_to_base64(
-                create_hdi_distribution(df, year, countries=expanded_countries)
-            )
+            dist_src = _cached_dist_png(year, (), ctry_key)
             dist_alt = (
                 f"Histogram of HDI values across {len(expanded_countries)} "
                 f"selected countries in {year}"
             )
             heatmap_class = "chart-card"
-            heatmap_src = figure_to_base64(
-                create_correlation_heatmap(df, year, countries=expanded_countries)
-            )
+            heatmap_src = _cached_heatmap_png(year, (), ctry_key)
             heatmap_alt = (
                 f"Correlation heatmap of HDI indicators for {len(expanded_countries)} "
                 f"selected countries in {year}"
@@ -675,17 +684,17 @@ def update_dashboard(apply_clicks, reset_clicks, year, continents, countries):
             dist_class = "hidden"
             dist_src = dist_alt = no_update
             heatmap_class = "chart-card wide centered"
-            heatmap_src = figure_to_base64(create_correlation_heatmap(df, year))
+            heatmap_src = _cached_heatmap_png(year, (), ())
             heatmap_alt = f"Correlation heatmap of HDI indicators in {year}"
     else:
         rankings = rankings_section(
             create_top10_chart(df, year), create_bottom10_chart(df, year)
         )
         dist_class = "chart-card"
-        dist_src = figure_to_base64(create_hdi_distribution(df, year))
+        dist_src = _cached_dist_png(year, (), ())
         dist_alt = f"Histogram of HDI values across countries in {year}"
         heatmap_class = "chart-card"
-        heatmap_src = figure_to_base64(create_correlation_heatmap(df, year))
+        heatmap_src = _cached_heatmap_png(year, (), ())
         heatmap_alt = f"Correlation heatmap of HDI indicators in {year}"
 
     return (
@@ -719,9 +728,7 @@ def update_dashboard(apply_clicks, reset_clicks, year, continents, countries):
     )
 
 
-# =========================================================
-# HINT CALLBACK: filters changed but not applied yet
-# =========================================================
+# Hint callback: filters changed but not applied yet
 
 @app.callback(
     Output("pending-hint", "className"),

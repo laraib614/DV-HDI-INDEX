@@ -25,9 +25,7 @@ from src.continents import (
 )
 
 
-# =========================================================
-# 1. DATA LOADING
-# =========================================================
+# 1. Data loading
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -75,12 +73,10 @@ def get_latest_year(df: pd.DataFrame) -> int:
     return int(df["year"].max())
 
 
-# =========================================================
-# 2. HELPERS
-# =========================================================
+# 2. Helpers
 
 def _year_slice(df: pd.DataFrame, year: int) -> pd.DataFrame:
-    return df[df["year"] == year].copy()
+    return df[df["year"] == year]
 
 
 def _apply_white_layout(fig: go.Figure) -> go.Figure:
@@ -171,14 +167,7 @@ def _apply_bottom_legend(fig: go.Figure) -> None:
     )
 
 
-# =========================================================
-# 3. CHART 1 - HDI TREND (PLOTLY, FULL 1990-2023)
-# =========================================================
-# No countries/continents : average HDI of all countries.
-# Countries selected      : one line per country + dashed all-country average.
-# Continents selected     : one line per continent (mean of its countries)
-#                           + dashed all-country average.
-# `year` (optional) draws a dotted marker for the selected year.
+# 3. Chart 1 - HDI trend (Plotly, 1990-2023)
 
 def create_hdi_trend(
     df: pd.DataFrame, countries=None, year=None, continents=None
@@ -268,10 +257,7 @@ def create_hdi_trend(
     return _apply_white_layout(fig)
 
 
-# =========================================================
-# 4. CHARTS 2-3 - TOP / BOTTOM 10 (PLOTLY)
-# =========================================================
-# Always ranked across ALL countries for the selected year.
+# 4. Charts 2-3 - Top / Bottom 10 (Plotly)
 
 def _create_ranking_chart(df, year, smallest: bool) -> go.Figure:
     data = _year_slice(df, year)
@@ -318,9 +304,7 @@ def create_bottom10_chart(df: pd.DataFrame, year: int) -> go.Figure:
     return _create_ranking_chart(df, year, smallest=True)
 
 
-# =========================================================
-# 4B. CONTINENTAL COMPARISON CHARTS (PLOTLY)
-# =========================================================
+# 4b. Continental comparison charts (Plotly)
 
 def create_continent_hdi_bar(
     df: pd.DataFrame, year: int, continents=None
@@ -420,9 +404,7 @@ def create_continent_hdi_spread(
     return _apply_white_layout(fig)
 
 
-# =========================================================
-# 5. CHARTS 4-7 - INDICATOR VS HDI SCATTER PLOTS (PLOTLY)
-# =========================================================
+# 5. Charts 4-7 - Indicator vs HDI scatter plots (Plotly)
 
 _CONTINENT_TEXT_POS = {
     "Europe": "top left",
@@ -575,9 +557,7 @@ def create_expected_schooling_scatter(df, year, countries=None, continents=None)
     )
 
 
-# =========================================================
-# 6. CHART 8 - HDI DISTRIBUTION (SEABORN + MATPLOTLIB)
-# =========================================================
+# 6. Chart 8 - HDI distribution (Seaborn + Matplotlib)
 
 def create_hdi_distribution(df: pd.DataFrame, year: int, countries=None) -> Figure:
     data = _year_slice(df, year)
@@ -672,9 +652,7 @@ def create_continent_hdi_distribution(
     return fig
 
 
-# =========================================================
-# 7. CHART 9 - CORRELATION HEATMAP (SEABORN + MATPLOTLIB)
-# =========================================================
+# 7. Chart 9 - Correlation heatmap (Seaborn + Matplotlib)
 
 def _correlation_slice(
     df: pd.DataFrame, year: int, continents=None, countries=None
@@ -750,9 +728,7 @@ def create_correlation_heatmap(
     return fig
 
 
-# =========================================================
-# 8. STANDALONE PREVIEW
-# =========================================================
+# 8. Standalone preview
 
 if __name__ == "__main__":
     df = load_data()
