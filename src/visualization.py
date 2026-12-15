@@ -167,7 +167,50 @@ def _apply_bottom_legend(fig: go.Figure) -> None:
     )
 
 
-# 3. Chart 1 - HDI trend (Plotly, 1990-2023)
+def _add_trend_context(
+    fig: go.Figure, first_year: int, last_year: int, y_max: float, show_covid_label: bool = False
+) -> None:
+    if last_year >= 2020 >= first_year:
+        fig.add_vrect(
+            x0=2019.5,
+            x1=min(2021.5, last_year + 0.5),
+            fillcolor="#FFF4DE",
+            opacity=0.78,
+            layer="below",
+            line_width=0,
+        )
+        if show_covid_label:
+            fig.add_annotation(
+                x=2020.5,
+                y=0.07,
+                text="<b>COVID<br>dip</b>",
+                showarrow=False,
+                font={"size": 10, "color": "#7A4300"},
+            )
+
+    fig.add_hline(
+        y=0.700,
+        line_dash="dash",
+        line_color="#9AA5B1",
+        line_width=1.1,
+        layer="below",
+    )
+    fig.add_annotation(
+        x=first_year - 1.5,
+        y=0.715,
+        text="High HDI (0.700)",
+        showarrow=False,
+        xanchor="left",
+        font={"size": 10.5, "color": "#556270"},
+    )
+    fig.update_layout(
+        barmode="overlay",
+        xaxis={"range": [first_year - 2.6, last_year + 2.8]},
+        yaxis={"range": [0, y_max]},
+    )
+
+
+# 3. Chart 1 - Merged HDI milestone bars + continuous trend (Plotly, 1990-2023)
 
 def create_hdi_trend(
     df: pd.DataFrame, countries=None, year=None, continents=None
@@ -176,24 +219,55 @@ def create_hdi_trend(
     last_year = int(df["year"].max())
 
     yearly_hdi = df.groupby("year", as_index=False)["HDI"].mean()
+    ms8 = sorted({1990, 1995, 2000, 2005, 2010, 2015, 2020, last_year} & set(yearly_hdi["year"]))
+    ms4 = sorted({1990, 2000, 2010, last_year} & set(yearly_hdi["year"]))
 
     if continents:
         cont_df = aggregate_by_continent(df, continents)
         if cont_df.empty:
             return _empty_plotly_figure("No data for the selected continents")
 
+        selected = sorted(cont_df["continent"].unique())
+        n = len(selected)
+        bw = min(1.35, 5.4 / max(1, n))
         fig = go.Figure()
-        for continent in sorted(cont_df["continent"].unique()):
+
+        for idx, continent in enumerate(selected):
             sub = cont_df[cont_df["continent"] == continent]
+            color = CONTINENT_COLOURS.get(continent, PALETTE[0])
+            m_sub = sub[sub["year"].isin(ms4)]
+            offsets = [y + (idx - (n - 1) / 2) * bw for y in m_sub["year"]]
+            fig.add_trace(
+                go.Bar(
+                    x=offsets,
+                    y=m_sub["HDI"],
+                    width=bw * 0.92,
+                    marker={"color": color, "opacity": 0.78},
+                    legendgroup=continent,
+                    showlegend=False,
+                    texttemplate="%{y:.2f}" if n <= 4 else None,
+                    textposition="outside" if n <= 4 else None,
+                    textfont={"size": 10, "color": "#1B2733"},
+                    cliponaxis=False,
+                    customdata=list(zip(m_sub["year"], m_sub["country_count"])),
+                    hovertemplate=(
+                        f"<b>{continent}</b> (%{{customdata[1]}} countries)<br>"
+                        "Milestone: %{customdata[0]}<br>Average HDI: %{y:.3f}<extra></extra>"
+                    ),
+                )
+            )
             fig.add_trace(
                 go.Scatter(
                     x=sub["year"],
                     y=sub["HDI"],
                     mode="lines+markers",
                     name=continent,
-                    line={
-                        "color": CONTINENT_COLOURS.get(continent, PALETTE[0]),
-                        "width": 2.5,
+                    legendgroup=continent,
+                    line={"color": color, "width": 2.5},
+                    marker={
+                        "size": 5.5,
+                        "color": color,
+                        "line": {"width": 1.0, "color": "white"},
                     },
                     customdata=sub["country_count"],
                     hovertemplate=(
@@ -204,6 +278,8 @@ def create_hdi_trend(
             )
 
         _add_global_average_trace(fig, yearly_hdi)
+        y_max = max(1.02, float(cont_df["HDI"].max()) + 0.12)
+        _add_trend_context(fig, first_year, last_year, y_max)
         fig.update_layout(
             title=_trend_title(None, continents, first_year, last_year),
             xaxis_title="Year",
@@ -212,47 +288,148 @@ def create_hdi_trend(
 
     elif countries:
         data = df[df["country"].isin(countries)].sort_values(["country", "year"])
-
         if data.empty:
             return _empty_plotly_figure("No data for the selected countries")
 
-        fig = px.line(
-            data,
-            x="year",
-            y="HDI",
-            color="country",
-            markers=True,
-            title=_trend_title(countries, None, first_year, last_year),
-            labels={"year": "Year", "HDI": "HDI", "country": "Country"},
-            color_discrete_sequence=PALETTE,
-        )
+        selected = sorted(data["country"].unique())
+        n = len(selected)
+        fig = go.Figure()
 
-        fig.update_traces(
-            hovertemplate=(
-                "<b>%{fullData.name}</b><br>"
-                "Year: %{x}<br>HDI: %{y:.3f}<extra></extra>"
+        if n <= 6:
+            bw = min(1.35, 5.4 / max(1, n))
+            for idx, country in enumerate(selected):
+                sub = data[data["country"] == country]
+                color = PALETTE[idx % len(PALETTE)]
+                m_sub = sub[sub["year"].isin(ms4)]
+                offsets = [y + (idx - (n - 1) / 2) * bw for y in m_sub["year"]]
+                fig.add_trace(
+                    go.Bar(
+                        x=offsets,
+                        y=m_sub["HDI"],
+                        width=bw * 0.92,
+                        marker={"color": color, "opacity": 0.78},
+                        legendgroup=country,
+                        showlegend=False,
+                        texttemplate="%{y:.2f}" if n <= 4 else None,
+                        textposition="outside" if n <= 4 else None,
+                        textfont={"size": 10, "color": "#1B2733"},
+                        cliponaxis=False,
+                        customdata=m_sub["year"],
+                        hovertemplate=(
+                            f"<b>{country}</b><br>"
+                            "Milestone: %{customdata}<br>HDI: %{y:.3f}<extra></extra>"
+                        ),
+                    )
+                )
+                fig.add_trace(
+                    go.Scatter(
+                        x=sub["year"],
+                        y=sub["HDI"],
+                        mode="lines+markers",
+                        name=country,
+                        legendgroup=country,
+                        line={"color": color, "width": 2.5},
+                        marker={
+                            "size": 5.5,
+                            "color": color,
+                            "line": {"width": 1.0, "color": "white"},
+                        },
+                        hovertemplate=(
+                            "<b>%{fullData.name}</b><br>"
+                            "Year: %{x}<br>HDI: %{y:.3f}<extra></extra>"
+                        ),
+                    )
+                )
+        else:
+            sel_avg = data.groupby("year", as_index=False)["HDI"].mean()
+            m_sel = sel_avg[sel_avg["year"].isin(ms8)]
+            bar_cols = ["#56B4E9" if v < 0.700 else "#0072B2" for v in m_sel["HDI"]]
+            fig.add_trace(
+                go.Bar(
+                    x=m_sel["year"],
+                    y=m_sel["HDI"],
+                    width=2.0,
+                    marker={"color": bar_cols, "opacity": 0.35},
+                    showlegend=False,
+                    hovertemplate=(
+                        "<b>Selected countries avg</b><br>"
+                        "Milestone: %{x}<br>Average HDI: %{y:.3f}<extra></extra>"
+                    ),
+                )
             )
-        )
+            for idx, country in enumerate(selected):
+                sub = data[data["country"] == country]
+                color = PALETTE[idx % len(PALETTE)]
+                fig.add_trace(
+                    go.Scatter(
+                        x=sub["year"],
+                        y=sub["HDI"],
+                        mode="lines+markers",
+                        name=country,
+                        line={"color": color, "width": 1.8},
+                        marker={"size": 4, "color": color},
+                        hovertemplate=(
+                            "<b>%{fullData.name}</b><br>"
+                            "Year: %{x}<br>HDI: %{y:.3f}<extra></extra>"
+                        ),
+                    )
+                )
+
         _add_global_average_trace(fig, yearly_hdi)
+        y_max = max(0.88, float(max(data["HDI"].max(), yearly_hdi["HDI"].max())) + 0.12)
+        _add_trend_context(fig, first_year, last_year, min(1.08, y_max))
+        fig.update_layout(
+            title=_trend_title(countries, None, first_year, last_year),
+            xaxis_title="Year",
+        )
         _apply_bottom_legend(fig)
 
     else:
-        fig = px.line(
-            yearly_hdi,
-            x="year",
-            y="HDI",
-            markers=True,
-            title=_trend_title(None, None, first_year, last_year),
-            labels={"year": "Year", "HDI": "Average HDI"},
-            color_discrete_sequence=PALETTE,
+        m_g = yearly_hdi[yearly_hdi["year"].isin(ms8)]
+        bar_cols = ["#56B4E9" if v < 0.700 else "#0072B2" for v in m_g["HDI"]]
+        fig = go.Figure()
+        fig.add_trace(
+            go.Bar(
+                x=m_g["year"],
+                y=m_g["HDI"],
+                width=2.0,
+                marker={"color": bar_cols, "opacity": 0.82},
+                texttemplate="%{y:.3f}",
+                textposition="outside",
+                textfont={"size": 10.5, "color": "#0B2E4F"},
+                cliponaxis=False,
+                showlegend=False,
+                hovertemplate="Milestone: %{x}<br>Average HDI: %{y:.3f}<extra></extra>",
+            )
         )
-
-        fig.update_traces(
-            hovertemplate="Year: %{x}<br>Average HDI: %{y:.3f}<extra></extra>"
+        fig.add_trace(
+            go.Scatter(
+                x=yearly_hdi["year"],
+                y=yearly_hdi["HDI"],
+                mode="lines+markers",
+                name="Average HDI",
+                fill="tozeroy",
+                fillcolor="rgba(86, 180, 233, 0.13)",
+                line={"color": "#005FA3", "width": 2.6},
+                marker={
+                    "size": 6,
+                    "color": "#005FA3",
+                    "line": {"width": 1.2, "color": "white"},
+                },
+                showlegend=False,
+                hovertemplate="Year: %{x}<br>Average HDI: %{y:.3f}<extra></extra>",
+            )
+        )
+        y_max = max(0.88, float(yearly_hdi["HDI"].max()) + 0.12)
+        _add_trend_context(fig, first_year, last_year, y_max, show_covid_label=True)
+        fig.update_layout(
+            title=_trend_title(None, None, first_year, last_year),
+            xaxis_title="Year",
+            yaxis_title="Average HDI",
         )
 
     if year is not None:
-        fig.add_vline(x=year, line_dash="dot", line_color="#9AA5B1", line_width=1.5)
+        fig.add_vline(x=year, line_dash="dot", line_color="#0B2E4F", line_width=1.5)
 
     return _apply_white_layout(fig)
 

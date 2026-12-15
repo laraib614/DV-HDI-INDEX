@@ -48,17 +48,20 @@ print("Top 10 rows for 1990:", len(create_top10_chart(df, 1990).data[0].y), "(ex
 assert isinstance(create_top10_chart(df, 1800), PlotlyFigure)
 print("Empty-year chart handled:", isinstance(create_top10_chart(df, 1800), PlotlyFigure))
 
-# Trend with selected countries: one line per country + 1 average line
+# Trend with selected countries: one line + milestone bar per country + 1 average line
 trend = create_hdi_trend(df, countries=two, year=year)
-names = [t.name for t in trend.data]
-assert len(trend.data) == len(two) + 1, names
-assert "All-country average" in names
-print("Trend lines with 2 countries:", len(trend.data), "(expected 3):", names)
+trend_lines = [t.name for t in trend.data if t.type == "scatter"]
+trend_bars = [t for t in trend.data if t.type == "bar"]
+assert len(trend_lines) == len(two) + 1, trend_lines
+assert len(trend_bars) == len(two)
+assert "All-country average" in trend_lines
+print("Trend lines with 2 countries:", len(trend_lines), "+ milestone bars:", len(trend_bars))
 
-# Trend without countries still has the single full-period average line
+# Trend without countries has 1 full-period average line + 1 milestone bar trace
 plain = create_hdi_trend(df)
-assert len(plain.data) == 1
-print("Trend lines with no countries:", len(plain.data), "(expected 1)")
+assert len([t for t in plain.data if t.type == "scatter"]) == 1
+assert len([t for t in plain.data if t.type == "bar"]) == 1
+print("Global trend traces:", len(plain.data), "(1 line + 1 milestone bar)")
 
 # Continent mapping & aggregation checks
 assert df["continent"].isna().sum() == 0, "All 195 countries must map to a continent"
@@ -71,10 +74,12 @@ print("All 195 countries mapped across", len(CONTINENTS), "continents")
 # Continental chart checks
 sample_continents = ["Africa", "Asia", "Europe"]
 cont_trend = create_hdi_trend(df, continents=sample_continents, year=year)
-cont_names = [t.name for t in cont_trend.data]
-assert len(cont_trend.data) == len(sample_continents) + 1, cont_names
+cont_names = [t.name for t in cont_trend.data if t.type == "scatter"]
+cont_bars = [t for t in cont_trend.data if t.type == "bar"]
+assert len(cont_names) == len(sample_continents) + 1, cont_names
+assert len(cont_bars) == len(sample_continents)
 assert "All-country average" in cont_names
-print("Continental trend lines:", len(cont_trend.data), "(expected 4):", cont_names)
+print("Continental trend lines:", len(cont_names), "+ milestone bars:", len(cont_bars))
 
 bar_fig = create_continent_hdi_bar(df, year, sample_continents)
 assert isinstance(bar_fig, PlotlyFigure)
